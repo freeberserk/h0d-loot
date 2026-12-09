@@ -1,3 +1,11 @@
+## v0.6.30 — Boutique joueur et livraison canonique directe
+
+- Depuis la carte de stock du marchand, **Ouvrir la boutique** ouvre une fenêtre filtrable (nom et catégorie), avec illustration disponible, conditionnement, prix, stock et aperçu des caractéristiques du Catalogue. Aucun accès aux flags privés du vendeur ; aucun document Item créé à la consultation.
+- Achat : Equipment Builder 0.2.8+ crée le véritable Item CSB directement sur le PJ. Nom canonique, clé Catalogue, propriétés et quantité du lot conservés ; aucune mise à jour de prototype du monde. Une nouvelle pile est créée volontairement à chaque achat pour protéger les objets existants, y compris les ressources utilisées en paiement.
+- Les références absentes, provisoires, protégées ou dont les propriétés minimales de livraison sont manquantes sont indisponibles ; une charge inconnue n'est pas assimilée à zéro. Certaines offres historiques de Senn exigent donc une validation des charges avant vente. Le stock, les prix et les règles de troc existants ne sont pas modifiés.
+- Revalidation par le MJ du prix, du conditionnement, du mode de paiement et de l'aperçu ; compensation des débits sur échec. La boutique réactualise sa carte lorsque le stock est republié. Aucun changement de récupération gratuite des coffres ou de butin de machines.
+- **Validation BAC** : mettre d'abord Equipment Builder à jour, puis Loot ; rouvrir le marchand (anciennes cartes à republier), tester les filtres et l'achat d'un lot de 5 flèches renforcées, le bon template des épaulières, les refus sans débit, le paiement mixte, deux clients sur le même vendeur, le remboursement simulé et la préservation des anciens Items. Les tests automatisés ne garantissent pas le rendu et la persistance CSB sur Foundry.
+
 ## v0.6.29 — Sécurisation de « Tout récupérer » (préparation)
 
 - Refus du lot **avant tout transfert** lorsqu'une ressource ou pièce rare n'est pas résolue par H0D Catalogue, ou lorsque la source d'un équipement est introuvable.
