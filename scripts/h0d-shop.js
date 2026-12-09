@@ -143,11 +143,13 @@ export async function openMerchantShop({message,getCard,trade,claimable}){
           const index=Number(buy.dataset.h0dShopBuy);
           const offer=card.offers.find(o=>o.index===index);
           if(!offer||!shopOfferAvailable(card,offer,claimable())){refresh();return;}
+          const quotedCard=card;
           busy=true;refresh();
-          try{await trade(card,index);}
+          try{await trade(quotedCard,index);}
           catch(error){ui.notifications?.warn("H0D : "+String(error?.message||error));}
           finally{busy=false;refresh();}
         });
+        if(hookId!==null)Hooks.off("updateChatMessage",hookId);
         hookId=Hooks.on("updateChatMessage",updated=>{if(updated.id===message.id)refresh();});
         refresh();
       },
