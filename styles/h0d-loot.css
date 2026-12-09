@@ -282,3 +282,27 @@
 .h0d-merchant-link-dialog .h0d-merchant-link-summary {margin:0; padding:9px;
   border-radius:5px; background:rgba(51,115,115,.16);}
 .h0d-merchant-link-dialog p {margin:0;}
+
+/* Player shop — Foundry v14, root dialog content stays attribute-free. */
+.h0d-shop-root { display:flex; flex-direction:column; gap:12px; }
+.h0d-shop-root .h0d-shop-header { padding:8px 0; border-bottom:1px solid var(--color-border-light-2,#777); }
+.h0d-shop-header h2,.h0d-shop-header p,.h0d-shop-item h3 { margin:0; }
+.h0d-shop-header p { opacity:.85; }
+.h0d-shop-filters { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,190px) auto; gap:8px; align-items:center; }
+.h0d-shop-items { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:10px; align-items:start; max-height:65vh; overflow-y:auto; padding:2px; }
+.h0d-shop-item { display:flex; flex-direction:column; gap:8px; padding:12px; border:1px solid var(--color-border-light-2,#777); border-radius:8px; background:var(--color-bg-option,#2222220d); }
+.h0d-shop-item header { display:flex; gap:10px; align-items:center; }
+.h0d-shop-item header img { width:52px; height:52px; object-fit:contain; border-radius:6px; flex:none; }
+.h0d-shop-item header div { min-width:0; }
+.h0d-shop-item h3 { font-size:1.05rem; overflow-wrap:anywhere; }
+.h0d-shop-item header span,.h0d-shop-item header small,.h0d-shop-canonical { display:block; font-size:.8rem; opacity:.85; }
+.h0d-shop-price { font-weight:700; font-size:1.1rem; }
+.h0d-shop-item details { border-top:1px solid var(--color-border-light-2,#777); padding-top:6px; }
+.h0d-shop-item summary { cursor:pointer; font-weight:600; }
+.h0d-shop-stats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; margin-top:8px; }
+.h0d-shop-stats div { border:1px solid var(--color-border-light-2,#777); border-radius:5px; padding:5px 7px; overflow-wrap:anywhere; }
+.h0d-shop-stats small,.h0d-shop-stats strong { display:block; }
+.h0d-shop-text p { white-space:pre-wrap; overflow-wrap:anywhere; margin:7px 0; }
+.h0d-shop-unavailable { font-size:.85rem; font-style:italic; }
+.h0d-shop-open { margin:6px 0; width:100%; }
+@media (max-width:650px){ .h0d-shop-filters { grid-template-columns:1fr; } }
