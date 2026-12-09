@@ -3,6 +3,7 @@ import {barterQuote,recognitionTokenPayment} from "./h0d-trade.js";
 import {openValueTradeDialog} from "./h0d-trade-dialog.js";
 import {resolveMerchantStockOwner} from "./h0d-merchant-link.js";
 import {catalogueApi} from "./h0d-catalogue-link.js";
+import {merchantOfferPreview,openMerchantShop,shopOfferAvailable} from "./h0d-shop.js";
 
 // H0D Loot — stock des conteneurs, directement sur les tokens (sans tuile).
 // L'Actor conserve le stock canonique ; les cartes de chat n'en sont que des vues filtrées.
@@ -52,14 +53,16 @@ function stockCard(tokenDoc) {
     paymentMode:mode==="Marchand"?state.paymentMode:null,
     offers:(state.offers || []).map((offer,index) => {
       const def = catalogue?.getDefinition?.(offer.reference) ?? null;
+      const preview=mode==="Marchand"?merchantOfferPreview(def,game.h0dEquipmentBuilder):null;
       const kind = String(def?.kind || "").toLowerCase();
-      const category = {weapon:"Armes",armor:"Armures",object:"Objets",resource:"Ressources",ammo:"Munitions",ammunition:"Munitions"}[kind] || "Autres";
+      const category = preview?.category || {weapon:"Armes",armor:"Armures",object:"Objets",resource:"Ressources",ammo:"Munitions",ammunition:"Munitions"}[kind] || "Autres";
       const numericQuantity = Number(offer.quantity);
       return {index,reference:String(offer.reference || ""),name:String(offer.name || "Article"),
         quantity:Number.isSafeInteger(numericQuantity) && numericQuantity >= 0 ? numericQuantity : 1,
         price:offer.price === null || offer.price === undefined ? null : Number(offer.price),
         currency:String(offer.currency || "jetons"),category,
-        img:String(def?.img || "icons/svg/item-bag.svg")};
+        perPurchase:offer.perPurchase,preview,
+        img:preview?.img || String(def?.img || "icons/svg/item-bag.svg")};
     })
   };
 }
@@ -74,8 +77,7 @@ function renderStockCard(card) {
   const sections = Array.from(groups.entries()).map(([category,offers]) => {
     const rows = offers.map(o => {
       const q = Math.max(0,o.quantity);
-      const valueBarterAllowed=card.mode==="Marchand"&&card.valueBarterEnabled===true&&
-        acceptsTradePrice(card.paymentMode,o.currency)&&Number.isSafeInteger(o.price)&&o.price>=0;
+      const valueBarterAllowed=shopOfferAvailable(card,o,claimable);
       const actions=card.mode==="Marchand"
         ? !q?'<span class="h0d-loot-empty">épuisé</span>'
           : valueBarterAllowed&&claimable?'<span class="h0d-loot-actions"><button type="button" data-h0d-container-action="trade" data-index="'+o.index+'" title="Acheter selon le mode de paiement du marchand"><i class="fa-solid fa-right-left"></i> Troquer</button></span>'
@@ -103,7 +105,7 @@ function renderStockCard(card) {
     ? '<button type="button" class="h0d-loot-take-all" data-h0d-container-action="take-all-card"><i class="fa-solid fa-sack-dollar"></i> Tout récupérer</button>' : '';
   return '<div class="h0d-loot-card h0d-container-card">'+
     '<header><div><strong>'+esc(card.name)+'</strong><small>Conteneur · '+esc(card.mode)+'</small></div><i class="fa-solid fa-box-open"></i></header>'+
-    warning+'<section>'+(sections||'<div class="h0d-loot-none">Ce conteneur ne contient aucune marchandise.</div>')+'</section>'+
+    warning+(card.mode==='Marchand'?'<button type="button" class="h0d-shop-open" data-h0d-container-action="shop"><i class="fa-solid fa-store"></i> Ouvrir la boutique</button>':'')+'<section>'+(sections||'<div class="h0d-loot-none">Ce conteneur ne contient aucune marchandise.</div>')+'</section>'+
     '<footer><span>Reste : <strong>'+count+'</strong></span>'+allButton+'</footer></div>';
 }
 
@@ -152,6 +154,7 @@ async function requestContainerTrade(card,offerIndex) {
   const offer=card.offers.find(o=>o.index===offerIndex);
   if(!offer||card.mode!=="Marchand"||card.valueBarterEnabled!==true)
     return ui.notifications?.warn("H0D : ce vendeur n'autorise pas le troc automatique.");
+  if(!shopOfferAvailable(card,offer,true))return ui.notifications?.warn("H0D : article non livrable ou stock ancien. Rouvre le marchand.");
   if(!acceptsTradePrice(card.paymentMode,offer.currency)||!Number.isSafeInteger(offer.price)||offer.price<0)
     return ui.notifications?.warn("H0D : prix non compatible avec le mode de paiement.");
   const recipient=await helpers.chooseRecipientActor();
@@ -168,18 +171,39 @@ async function requestContainerTrade(card,offerIndex) {
     recipientTokenUuid:recipient.tokenUuid||null,offerIndex,
     reference:offer.reference,offerName:offer.name,
     barterItems,ackOverpay,quotedPrice,tokensUsed,
+    quotedPerPurchase:offer.perPurchase,quotedCurrency:offer.currency,quotedPaymentMode:card.paymentMode,
+    quotedPreview:JSON.stringify(offer.preview),
     merchantActorUuid:card.merchantActorUuid};
   if(helpers.isPrimaryGM())return processClaim(data);
   if(!helpers.primaryGM())return ui.notifications?.warn("H0D : un MJ connecté est nécessaire pour exécuter le troc.");
   game.socket.emit(SOCKET,data);
 }
 
-async function transferOffer(actor,offer,quantity) {
+function requireMerchantDelivery(offer) {
+  const catalogue=catalogueApi(game);
+  const definition=catalogue?.getDefinition?.(offer.reference);
+  if(!definition||definition.key!==offer.reference)throw new Error("Référence marchande absente du Catalogue : "+offer.reference);
+  const builder=game.h0dEquipmentBuilder;
+  if(!builder?.createActorItems||!builder?.checkActorDelivery)throw new Error("Equipment Builder 0.2.8+ requis pour les achats.");
+  const check=builder.checkActorDelivery(offer.reference);
+  if(!check?.ok)throw new Error(check?.reason||"Référence marchande non livrable.");
+  return {builder,definition};
+}
+
+async function transferOffer(actor,offer,quantity,{merchant=false}={}) {
   // La quantité du stock compte les lots ; un lot peut contenir plusieurs unités (Senn : flèches ×5).
   const perPurchase=Number(offer.perPurchase);
   if(!Number.isSafeInteger(perPurchase)||perPurchase<1||!Number.isSafeInteger(quantity)||quantity<1||
      !Number.isSafeInteger(quantity*perPurchase)) throw new Error("Conditionnement ou quantité invalide.");
   const units=quantity*perPurchase;
+  if(merchant){
+    const {builder}=requireMerchantDelivery(offer);
+    // Livraison indépendante : aucune mise à jour de prototype, aucune fusion avec un Item
+    // existant (notamment une pile qui vient d'être entièrement remise en paiement).
+    const created=await builder.createActorItems(offer.reference,actor,{units});
+    if(!Array.isArray(created)||!created.length)throw new Error("Livraison d’Item non confirmée.");
+    return {rollback:async()=>actor.deleteEmbeddedDocuments("Item",created.map(item=>item.id))};
+  }
   // Seule une référence exacte permet une création ; ne jamais deviner un Item.
   const catalogue=catalogueApi(game);
   if(!catalogue)throw new Error("H0D Catalogue doit être activé et prêt avant toute livraison marchande.");
@@ -365,6 +389,14 @@ async function tradeSerialized(data) {
     const quote=barterQuote(actor,data.barterItems||[],tokens.remaining);
     if(quote.overpay>0&&data.ackOverpay!==true)
       return respond(false,"H0D : confirme l'excédent avant de troquer.");
+    if((data.quotedPerPurchase!==undefined&&data.quotedPerPurchase!==offer.perPurchase)||
+       (data.quotedCurrency!==undefined&&data.quotedCurrency!==offer.currency)||
+       (data.quotedPaymentMode!==undefined&&data.quotedPaymentMode!==paymentMode))
+      return respond(false,"H0D : conditionnement ou paiement modifié. Rouvre le vendeur.");
+    // Refuser avant tout débit une référence bloquée ou un aperçu devenu obsolète.
+    const {builder,definition}=requireMerchantDelivery(offer);
+    if(data.quotedPreview!==undefined&&data.quotedPreview!==JSON.stringify(merchantOfferPreview(definition,builder)))
+      return respond(false,"H0D : caractéristiques modifiées. Rouvre la boutique.");
     const paid=[];
     let delivery=null;
     try {
@@ -376,7 +408,7 @@ async function tradeSerialized(data) {
         await item.update({["system.props."+key]:String(current-line.quantity)});
         paid.push({item,key,previous});
       }
-      delivery=await transferOffer(actor,offer,1);
+      delivery=await transferOffer(actor,offer,1,{merchant:true});
       state.offers[index].quantity-=1;
       await merchantAPI.setMerchantOffers(vendor,state.offers);
     } catch(error) {
@@ -390,7 +422,7 @@ async function tradeSerialized(data) {
       if(problems.length)rollbackWarning=" Restauration partielle : intervention MJ nécessaire ("+problems.join("; ")+").";
       throw error;
     } finally {
-      await updateCards(tokenDoc);
+      try{await updateCards(tokenDoc);}catch(error){console.warn("H0D | stock marchand non réaffiché",error);}
     }
     // Les ressources remises sont consommées du PJ et consignées sur le vendeur
     // (pas de revente automatique, car les sources ne sont pas toujours des articles du Catalogue).
@@ -464,6 +496,12 @@ export function registerContainerSupport(dependencies) {
       button.addEventListener("click",async event=>{
         event.preventDefault();
         const action=button.dataset.h0dContainerAction;
+        if(action==="shop"){
+          try{await openMerchantShop({message,getCard:m=>(game.messages.get(m.id)||m).getFlag(NS,CARD_FLAG),
+            trade:requestContainerTrade,claimable:()=>game.settings.get(NS,"playersCanClaim")});}
+          catch(error){ui.notifications?.warn("H0D : "+String(error?.message||error));}
+          return;
+        }
         const index=action==="take-all-card"?null:Number(button.dataset.index);
         const quantity=action==="take-one"?1:action==="take-all"?"all":"all-card";
         // Retrait autonome : aucune approbation du MJ ni confirmation de type "demande".
