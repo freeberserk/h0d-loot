@@ -31,6 +31,7 @@ jobs:
           node tests/module-socket-manifest.mjs
           node tests/catalogue-link.mjs
           node tests/vendor-commerce.mjs
+          node tests/player-shop.mjs
           node tests/merchant-editor-ui.mjs
           node tests/merchant-link.mjs
           node tests/merchant-link-dialog-content.mjs
@@ -47,6 +48,7 @@ jobs:
           node --check scripts/h0d-merchant-editor.js
           node --check scripts/h0d-merchant-link.js
           node --check scripts/h0d-container.js
+          node --check scripts/h0d-shop.js
           node --check scripts/h0d-merchant-tiles.js
           node --check scripts/h0d-catalogue-link.js
           node --check scripts/h0d-trade.js

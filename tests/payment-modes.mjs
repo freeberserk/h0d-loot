@@ -57,7 +57,7 @@ function env({mode="tokens-first",tokens=2,resources=3,price=3,failDelivery=fals
  const api={getMerchant:()=>clone(vendor.state),
   async setMerchantOffers(_actor,offers){if(failStock)throw Error("Stock refused");vendor.state.offers=clone(offers);}};
  const run=new Function("game","ui","helpers","readContainer","barterQuote",
-  "recognitionTokenPayment","acceptsTradePrice","transferOffer","merchantAPI","updateCards","NS","SOCKET","console",
+  "recognitionTokenPayment","acceptsTradePrice","transferOffer","merchantAPI","updateCards","NS","SOCKET","console","requireMerchantDelivery","merchantOfferPreview",
   serialized+";return tradeSerialized;")(
   game,{notifications:{}},
   {resolveTokenDocument:async()=>sceneToken,resolveRecipientActor:async()=>buyer,actorOwnedByUser:()=>true},
@@ -66,7 +66,7 @@ function env({mode="tokens-first",tokens=2,resources=3,price=3,failDelivery=fals
    if(failDelivery)throw Error("Delivery refused");
    sold++;
    return {rollback:async()=>{sold--;rolledBack++;}};
-  },api,async()=>{},"h0d-loot","module.h0d-loot",{error(){},warn(){}});
+  },api,async()=>{},"h0d-loot","module.h0d-loot",{error(){},warn(){}},()=>({builder:{},definition:{}}),()=>({ready:true}));
  return {buyerToken,pm,vendor,messages,
   stats:()=>({sold,rolledBack}),
   async buy(barterItems=[],tokensUsed=0,extra={}){

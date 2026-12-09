@@ -75,7 +75,7 @@ export async function openValueTradeDialog({actor,vendorName,offer,paymentMode="
   content.innerHTML=`
     <div class="h0d-trade-root">
     <div class="h0d-trade-heading">
-      <div><h3>Troc avec ${escape(vendorName)}</h3><small>Lot : ${escape(offer.name)}</small></div>
+      <div><h3>Troc avec ${escape(vendorName)}</h3><small>Lot : ${escape(offer.name)}${Number.isSafeInteger(offer.perPurchase)?` · ${offer.perPurchase} unité(s)`:""}</small>${offer.preview?.canonicalName&&offer.preview.canonicalName!==offer.name?`<small>Article livré : ${escape(offer.preview.canonicalName)}</small>`:""}</div>
       <div class="h0d-trade-price"><small>Prix demandé</small><strong>${price} ${priceUnit}</strong></div>
     </div>
     ${paymentMode==="tokens-first"?`<p class="h0d-trade-hint">Jetons de Reconnaissance prélevés en priorité : <strong>${tokenPlan.used}</strong>. Complément en ressources : <strong>${remaining}</strong> point(s) de valeur.</p>`:""}

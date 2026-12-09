@@ -59,13 +59,14 @@ const makeEnv=(options={})=>{
  const helpers={resolveTokenDocument:async()=>token,resolveRecipientActor:async()=>buyer,
    actorOwnedByUser:()=>true};
  const trade=new Function("game","ui","helpers","readContainer","barterQuote","recognitionTokenPayment","acceptsTradePrice","transferOffer",
-  "merchantAPI","updateCards","NS","SOCKET","console",tradeSrc+"\nreturn tradeSerialized;")(
+  "merchantAPI","updateCards","NS","SOCKET","console","requireMerchantDelivery","merchantOfferPreview",tradeSrc+"\nreturn tradeSerialized;")(
   game,{notifications:{}},helpers,()=>({actor:seller,mode:"Marchand",state:structuredClone(seller.state)}),
   barterQuote,recognitionTokenPayment,(mode,currency)=>mode==="tokens-first"?currency==="jetons":mode==="resources-only"&&["jetons","ressources"].includes(currency),async()=>{
     if(options.failDelivery)throw Error("Item generation failed");
     sold++;
     return {rollback:async()=>{back++;sold--;}};},
-  merchantAPI,async()=>{refreshed++;},"h0d-loot","module.h0d-loot",{error:()=>{},warn:()=>{}}
+  merchantAPI,async()=>{refreshed++;},"h0d-loot","module.h0d-loot",{error:()=>{},warn:()=>{}},
+  ()=>{if(options.blocked)throw Error("Reference blocked");return {builder:{},definition:{}};},()=>({ready:true})
  );
  const submit=(selection=[{itemId:"pm",quantity:2}],data={})=>trade({
    userId:"P",tokenUuid:token.uuid,actorId:"BUYER",offerIndex:0,
@@ -120,5 +121,18 @@ const makeEnv=(options={})=>{
  assert.equal(env.replies.at(-1).ok,false,"Overpayment must be acknowledged.");
  await env.submit([{itemId:"pm",quantity:2}],{ackOverpay:true});
  assert.equal(env.replies.at(-1).ok,true);
+}
+{
+ const env=makeEnv({blocked:true});await env.submit();
+ assert.equal(env.replies.at(-1).ok,false);assert.equal(env.item.system.props.H0D_Ressource_Quantite,"3");
+ assert.equal(env.seller.state.offers[0].quantity,1);assert.equal(env.stats().sold,0);
+}
+{
+ const env=makeEnv();await env.submit([{itemId:"pm",quantity:2}],{quotedPerPurchase:5});
+ assert.equal(env.replies.at(-1).ok,false);assert.equal(env.item.system.props.H0D_Ressource_Quantite,"3");
+}
+{
+ const env=makeEnv();await env.submit([{itemId:"pm",quantity:2}],{quotedPreview:"stale"});
+ assert.equal(env.replies.at(-1).ok,false);assert.equal(env.item.system.props.H0D_Ressource_Quantite,"3");
 }
 console.log("OK : vendeur PJ, troc par valeur opt-in, sécurité des stocks et remboursement.");
